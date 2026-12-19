@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Weer Amsterdam</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #05080d; overflow: hidden; height: 100%; }
+  body { font-family: "SamsungOne", "Segoe UI", Roboto, Arial, sans-serif; color: #e8edf3; }
+  #app {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    box-sizing: border-box; padding: 40px 56px 28px;
+    transform-origin: 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 520px;
+    grid-template-rows: 330px 250px 1fr 28px;
+    grid-column-gap: 48px; grid-row-gap: 28px;
+  }
+  .card { background: #0d141d; border-radius: 22px; padding: 24px 32px; box-sizing: border-box; }
+  .label { font-size: 26px; color: #7d8a99; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 12px; }
+
+  /* Nu */
+  #now { grid-column: 1; grid-row: 1; display: flex; align-items: center; }
+  #now-icon { font-size: 170px; line-height: 1; width: 230px; text-align: center; }
+  #now-temp { font-size: 220px; font-weight: 300; line-height: 1; letter-spacing: -8px; margin: 0 40px 0 10px; }
+  #now-temp sup { font-size: 90px; vertical-align: top; position: relative; top: 22px; letter-spacing: 0; }
+  #now-details { font-size: 36px; line-height: 1.55; }
+  #now-desc { font-size: 46px; font-weight: 600; margin-bottom: 6px; }
+  .muted { color: #7d8a99; }
+
+  /* Klok */
+  #clock { grid-column: 2; grid-row: 1; text-align: right; display: flex; flex-direction: column; justify-content: center; }
+  #clock-time { font-size: 150px; font-weight: 300; line-height: 1; letter-spacing: -4px; }
+  #clock-date { font-size: 40px; margin-top: 8px; }
+  #clock-sun { font-size: 34px; margin-top: 18px; color: #f2c46d; }
+  #clock-upd { font-size: 24px; margin-top: 14px; color: #7d8a99; }
+  #clock-upd.stale { color: #ff6b6b; }
+
+  /* Neerslag 2 uur */
+  #rain { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; }
+  #rain-head { display: flex; justify-content: space-between; align-items: baseline; }
+  #rain-summary { font-size: 40px; font-weight: 600; }
+  #rain-bars { flex: 1; display: flex; align-items: flex-end; border-bottom: 2px solid #2a3542; margin-top: 8px; }
+  #rain-bars div { flex: 1; margin: 0 2px; background: #3d8bfd; border-radius: 4px 4px 0 0; min-height: 0; }
+  #rain-axis { display: flex; justify-content: space-between; font-size: 24px; color: #7d8a99; margin-top: 6px; }
+
+  /* 24 uur */
+  #hourly { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; }
+  #hourly-row { flex: 1; display: flex; }
+  .hr { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #16202b; }
+  .hr:last-child { border-right: 0; }
+  .hr .t { font-size: 24px; color: #7d8a99; }
+  .hr .i { font-size: 38px; line-height: 1.2; }
+  .hr .temp { font-size: 32px; font-weight: 600; }
+  .hr .p { font-size: 19px; color: #6fa8ff; min-height: 26px; }
+  .hr .barwrap { height: 70px; display: flex; align-items: flex-end; justify-content: center; }
+  .hr .bar { width: 60%; background: #3d8bfd; border-radius: 3px 3px 0 0; }
+  .hr.night { background: #0a0f16; }
+
+  /* 7 dagen */
+  #daily { grid-column: 2; grid-row: 2 / span 2; display: flex; flex-direction: column; }
+  #daily-list { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .day { display: flex; align-items: center; font-size: 32px; white-space: nowrap; }
+  .day .n { width: 80px; font-weight: 600; }
+  .day .i { width: 64px; font-size: 44px; text-align: center; }
+  .day .mm { width: 130px; text-align: right; }
+  .day .mm b { font-weight: 600; }
+  .day .mm span { color: #7d8a99; }
+  .day .pp { width: 84px; text-align: right; color: #6fa8ff; font-size: 26px; }
+  .day .w { flex: 1; text-align: right; color: #a9b4c0; font-size: 26px; }
+
+  #footer { grid-column: 1 / span 2; grid-row: 4; font-size: 20px; color: #4d5967; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="now" class="card">
+    <div id="now-icon">…</div>
+    <div id="now-temp">--<sup>°</sup></div>
+    <div id="now-details">
+      <div id="now-desc">Laden…</div>
+      <div id="now-feel"></div>
+      <div id="now-wind"></div>
+      <div id="now-extra" class="muted"></div>
+    </div>
+  </div>
+
+  <div id="clock">
+    <div id="clock-time">--:--</div>
+    <div id="clock-date"></div>
+    <div id="clock-sun"></div>
+    <div id="clock-upd"></div>
+  </div>
+
+  <div id="rain" class="card">
+    <div id="rain-head">
+      <div class="label">Neerslag komende 2 uur</div>
+      <div id="rain-summary"></div>
+    </div>
+    <div id="rain-bars"></div>
+    <div id="rain-axis"></div>
+  </div>
+
+  <div id="hourly" class="card">
+    <div class="label">Komende 24 uur</div>
+    <div id="hourly-row"></div>
+  </div>
+
+  <div id="daily" class="card">
+    <div class="label">7 dagen</div>
+    <div id="daily-list"></div>
+  </div>
+
+  <div id="footer">
+    <div>Amsterdam · 52,37 N 4,89 O</div>
+    <div>Weerdata: Open-Meteo.com (KNMI-model, CC BY 4.0) · Neerslagradar: Buienradar.nl</div>
+  </div>
+</div>
+
+<script>
+/* ES5 bewust: oudere Samsung-Tizen-browsers. */
+var LAT = 52.37, LON = 4.89;
+var OM_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+  '&timezone=Europe%2FAmsterdam&models=knmi_seamless&wind_speed_unit=ms&forecast_days=7' +
+  '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day' +
+  '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day' +
+  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant,sunrise,sunset';
+var BR_URL = 'https://gpsgadget.buienradar.nl/data/raintext?lat=' + LAT + '&lon=' + LON;
+
+var DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+var DAYS_LONG = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+var MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+var DIRS = ['N', 'NNO', 'NO', 'ONO', 'O', 'OZO', 'ZO', 'ZZO', 'Z', 'ZZW', 'ZW', 'WZW', 'W', 'WNW', 'NW', 'NNW'];
+var BFT = [0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
+
+var WMO = {
+  0: ['Onbewolkt', '☀️', '🌙'], 1: ['Overwegend helder', '🌤️', '🌙'], 2: ['Half bewolkt', '⛅', '☁️'], 3: ['Bewolkt', '☁️', '☁️'],
+  45: ['Mist', '🌫️'], 48: ['Rijpmist', '🌫️'],
+  51: ['Lichte motregen', '🌦️', '🌧️'], 53: ['Motregen', '🌧️'], 55: ['Zware motregen', '🌧️'],
+  56: ['IJzel (licht)', '🧊'], 57: ['IJzel', '🧊'],
+  61: ['Lichte regen', '🌦️', '🌧️'], 63: ['Regen', '🌧️'], 65: ['Zware regen', '🌧️'],
+  66: ['Lichte ijzel', '🧊'], 67: ['IJzel', '🧊'],
+  71: ['Lichte sneeuw', '🌨️'], 73: ['Sneeuw', '🌨️'], 75: ['Zware sneeuw', '❄️'], 77: ['Korrelsneeuw', '🌨️'],
+  80: ['Lichte buien', '🌦️', '🌧️'], 81: ['Buien', '🌧️'], 82: ['Zware buien', '⛈️'],
+  85: ['Sneeuwbuien', '🌨️'], 86: ['Zware sneeuwbuien', '❄️'],
+  95: ['Onweer', '⛈️'], 96: ['Onweer met hagel', '⛈️'], 99: ['Zwaar onweer met hagel', '⛈️']
+};
+
+function $(id) { return document.getElementById(id); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function wmoText(c) { return (WMO[c] || ['Onbekend'])[0]; }
+function wmoIcon(c, isDay) {
+  var w = WMO[c]; if (!w) return '❔';
+  return (!isDay && w[2]) ? w[2] : w[1];
+}
+function bft(ms) { for (var i = 0; i < BFT.length; i++) { if (ms < BFT[i]) return i; } return 12; }
+function dir(deg) { return DIRS[Math.round(deg / 22.5) % 16]; }
+function hhmm(iso) { return iso.substr(11, 5); }
+function round(x) { return Math.round(x); }
+function fmtNum(x, d) { return x.toFixed(d).replace('.', ','); }
+
+/* ---------- schaal naar scherm + inbrandbescherming ---------- */
+var shiftX = 0, shiftY = 0;
+function layout() {
+  var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  $('app').style.transform = 'translate(' + shiftX + 'px,' + shiftY + 'px) scale(' + s + ')';
+}
+function burnInShift() {
+  shiftX = Math.round(Math.random() * 12 - 6);
+  shiftY = Math.round(Math.random() * 8 - 4);
+  layout();
+}
+window.addEventListener('resize', layout);
+
+/* ---------- klok ---------- */
+var lastOk = null, lastFail = null;
+function tickClock() {
+  var d = new Date();
+  $('clock-time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('clock-date').textContent = DAYS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  var upd = $('clock-upd');
+  if (lastOk) {
+    var age = Math.round((d - lastOk) / 60000);
+    var stale = age > 20;
+    upd.className = stale ? 'stale' : '';
+    upd.textContent = 'bijgewerkt ' + pad(lastOk.getHours()) + ':' + pad(lastOk.getMinutes()) + (stale ? ' · geen verbinding' : '');
+  }
+}
+
+/* ---------- Open-Meteo ---------- */
+function renderOM(d) {
+  var c = d.current;
+  $('now-icon').textContent = wmoIcon(c.weather_code, c.is_day);
+  $('now-temp').innerHTML = round(c.temperature_2m) + '<sup>°</sup>';
+  $('now-desc').textContent = wmoText(c.weather_code);
+  $('now-feel').textContent = 'Voelt als ' + round(c.apparent_temperature) + '°';
+  $('now-wind').textContent = 'Wind ' + dir(c.wind_direction_10m) + ' ' + bft(c.wind_speed_10m) + ' bft · stoten ' + round(c.wind_gusts_10m * 3.6) + ' km/u';
+  $('now-extra').textContent = 'Vochtigheid ' + c.relative_humidity_2m + '% · neerslag ' + fmtNum(c.precipitation, 1) + ' mm';
+
+  var dl = d.daily;
+  $('clock-sun').textContent = '🌅 ' + hhmm(dl.sunrise[0]) + '   🌇 ' + hhmm(dl.sunset[0]);
+
+  /* 24 uur vanaf het huidige uur */
+  var h = d.hourly, nowKey = c.time.substr(0, 13), start = 0;
+  for (var i = 0; i < h.time.length; i++) { if (h.time[i].substr(0, 13) === nowKey) { start = i; break; } }
+  var html = '';
+  for (var j = start; j < Math.min(start + 24, h.time.length); j++) {
+    var pr = h.precipitation[j], pp = h.precipitation_probability[j];
+    var barH = pr > 0 ? Math.max(4, Math.min(70, Math.round(Math.sqrt(pr / 5) * 70))) : 0;
+    html += '<div class="hr' + (h.is_day[j] ? '' : ' night') + '">' +
+      '<div class="t">' + h.time[j].substr(11, 2) + '</div>' +
+      '<div class="i">' + wmoIcon(h.weather_code[j], h.is_day[j]) + '</div>' +
+      '<div class="temp">' + round(h.temperature_2m[j]) + '°</div>' +
+      '<div class="barwrap"><div class="bar" style="height:' + barH + 'px"></div></div>' +
+      '<div class="p">' + (pp >= 10 ? pp + '%' : '') + '</div>' +
+      '</div>';
+  }
+  $('hourly-row').innerHTML = html;
+
+  /* 7 dagen */
+  var dh = '';
+  for (var k = 0; k < dl.time.length; k++) {
+    var dt = new Date(dl.time[k] + 'T12:00:00');
+    var name = k === 0 ? 'Vand' : DAYS[dt.getDay()];
+    dh += '<div class="day">' +
+      '<div class="n">' + name + '</div>' +
+      '<div class="i">' + wmoIcon(dl.weather_code[k], 1) + '</div>' +
+      '<div class="mm"><b>' + round(dl.temperature_2m_max[k]) + '°</b> <span>' + round(dl.temperature_2m_min[k]) + '°</span></div>' +
+      '<div class="pp">' + dl.precipitation_probability_max[k] + '%</div>' +
+      '<div class="w">' + dir(dl.wind_direction_10m_dominant[k]) + ' ' + bft(dl.wind_speed_10m_max[k]) + '</div>' +
+      '</div>';
+  }
+  $('daily-list').innerHTML = dh;
+}
+
+/* ---------- Buienradar (24 x 5 min) ---------- */
+function rainMm(v) { return v <= 0 ? 0 : Math.pow(10, (v - 109) / 32); }
+function renderRain(txt) {
+  var lines = txt.replace(/\r/g, '').split('\n'), pts = [];
+  for (var i = 0; i < lines.length; i++) {
+    var p = lines[i].split('|');
+    if (p.length === 2) pts.push({ mm: rainMm(parseInt(p[0], 10)), t: p[1] });
+  }
+  if (!pts.length) return;
+  var bars = '', first = -1, last = -1, max = 0;
+  for (var j = 0; j < pts.length; j++) {
+    var mm = pts[j].mm;
+    if (mm >= 0.1) { if (first < 0) first = j; last = j; }
+    if (mm > max) max = mm;
+    var hPct = mm > 0 ? Math.max(3, Math.min(100, Math.sqrt(mm / 5) * 100)) : 0;
+    bars += '<div style="height:' + hPct + '%" title="' + pts[j].t + '"></div>';
+  }
+  $('rain-bars').innerHTML = bars;
+  $('rain-axis').innerHTML = '<span>' + pts[0].t + '</span><span>' + pts[Math.floor(pts.length / 2)].t + '</span><span>' + pts[pts.length - 1].t + '</span>';
+
+  var s;
+  if (first < 0) s = '☂️ Droog tot ' + pts[pts.length - 1].t;
+  else if (first === 0 && last === pts.length - 1) s = 'Regen houdt aan · max ' + fmtNum(max, 1) + ' mm/u';
+  else if (first === 0) s = 'Regen, droog vanaf ' + pts[last + 1].t;
+  else s = 'Regen vanaf ' + pts[first].t + ' · max ' + fmtNum(max, 1) + ' mm/u';
+  $('rain-summary').textContent = s;
+}
+
+/* ---------- ophalen ---------- */
+function get(url, asText) {
+  var u = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now();
+  return fetch(u, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return asText ? r.text() : r.json();
+  });
+}
+function loadOM() {
+  get(OM_URL).then(function (d) { renderOM(d); lastOk = new Date(); tickClock(); })
+    .catch(function () { lastFail = new Date(); tickClock(); });
+}
+function loadRain() {
+  get(BR_URL, true).then(renderRain).catch(function () {});
+}
+
+/* ---------- start ---------- */
+var bootTime = Date.now();
+layout();
+tickClock();
+loadOM();
+loadRain();
+setInterval(tickClock, 5000);
+setInterval(loadOM, 5 * 60 * 1000);      /* Open-Meteo: current is per kwartier */
+setInterval(loadRain, 5 * 60 * 1000);    /* Buienradar: per 5 min */
+setInterval(burnInShift, 3 * 60 * 1000); /* inbrandbescherming */
+setInterval(function () {                /* nachtelijke reload tegen geheugenlekken */
+  var d = new Date();
+  if (d.getHours() === 4 && Date.now() - bootTime > 3600 * 1000) location.reload();
+}, 10 * 60 * 1000);
+</script>
+</body>
+</html>
