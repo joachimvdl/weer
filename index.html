@@ -70,6 +70,19 @@
   .day .w { flex: 1; text-align: right; color: #a9b4c0; font-size: 26px; }
 
   #footer { grid-column: 1 / span 2; grid-row: 4; font-size: 20px; color: #4d5967; display: flex; justify-content: space-between; }
+  /* Ochtendflow: nieuwskoppen na x minuten (?ochtend=30) */
+  #news { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; box-sizing: border-box;
+          padding: 56px 96px 40px; transform-origin: 0 0; display: none; background: #05080d; }
+  #news-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 28px; }
+  #news-title { font-size: 44px; font-weight: 600; color: #7d8a99; text-transform: uppercase; letter-spacing: 3px; }
+  #news-clock { font-size: 72px; font-weight: 300; }
+  #news-list { list-style: none; margin: 0; padding: 0; }
+  #news-list li { display: flex; align-items: baseline; font-size: 41px; line-height: 1.25; padding: 21px 0;
+                  border-bottom: 1px solid #16202b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #news-list li span.t { flex: 0 0 150px; font-size: 32px; color: #7d8a99; }
+  #news-list li span.k { overflow: hidden; text-overflow: ellipsis; }
+  #news-foot { position: absolute; left: 96px; right: 96px; bottom: 28px; font-size: 22px; color: #4d5967;
+               display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -115,6 +128,12 @@
     <div>Amsterdam · 52,37 N 4,89 O</div>
     <div>Weerdata: Open-Meteo.com (KNMI-model, CC BY 4.0) · Neerslagradar: Buienradar.nl</div>
   </div>
+</div>
+
+<div id="news">
+  <div id="news-head"><div id="news-title">Nieuws · NOS</div><div id="news-clock">--:--</div></div>
+  <ul id="news-list"><li><span class="k">Laden…</span></li></ul>
+  <div id="news-foot"><div id="news-weather"></div><div id="news-upd"></div></div>
 </div>
 
 <script>
@@ -163,7 +182,9 @@ function fmtNum(x, d) { return x.toFixed(d).replace('.', ','); }
 var shiftX = 0, shiftY = 0;
 function layout() {
   var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-  $('app').style.transform = 'translate(' + shiftX + 'px,' + shiftY + 'px) scale(' + s + ')';
+  var t = 'translate(' + shiftX + 'px,' + shiftY + 'px) scale(' + s + ')';
+  $('app').style.transform = t;
+  $('news').style.transform = t;
 }
 function burnInShift() {
   shiftX = Math.round(Math.random() * 12 - 6);
@@ -176,7 +197,7 @@ window.addEventListener('resize', layout);
 var lastOk = null, lastFail = null;
 function tickClock() {
   var d = new Date();
-  $('clock-time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('clock-time').textContent = $('news-clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
   $('clock-date').textContent = DAYS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
   var upd = $('clock-upd');
   if (lastOk) {
@@ -195,6 +216,7 @@ function renderOM(d) {
   $('now-desc').textContent = wmoText(c.weather_code);
   $('now-feel').textContent = 'Voelt als ' + round(c.apparent_temperature) + '°';
   $('now-wind').textContent = 'Wind ' + dir(c.wind_direction_10m) + ' ' + bft(c.wind_speed_10m) + ' bft · stoten ' + round(c.wind_gusts_10m * 3.6) + ' km/u';
+  $('news-weather').textContent = wmoIcon(c.weather_code, c.is_day) + ' ' + round(c.temperature_2m) + '° · ' + wmoText(c.weather_code) + ' · vandaag ' + round(d.daily.temperature_2m_min[0]) + '–' + round(d.daily.temperature_2m_max[0]) + '°';
   $('now-extra').textContent = 'Vochtigheid ' + c.relative_humidity_2m + '% · neerslag ' + fmtNum(c.precipitation, 1) + ' mm';
 
   var dl = d.daily;
@@ -276,6 +298,61 @@ function loadOM() {
 function loadRain() {
   get(BR_URL, true).then(renderRain).catch(function () {});
 }
+
+/* ---------- ochtendflow: na x min weer → nieuwskoppen ----------
+   ?ochtend=30  → 30 min weer, daarna NOS-koppen   ·   ?nieuws → direct koppen */
+var NEWS_FEED = 'https://feeds.nos.nl/nosnieuwsalgemeen';
+var NEWS_N = 8;
+function param(name) {
+  var m = new RegExp('[?&]' + name + '(=([^&]*))?').exec(location.search);
+  return m ? (m[2] === undefined ? '' : decodeURIComponent(m[2])) : null;
+}
+function esc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function renderNews(items) {
+  if (!items.length) return;
+  var html = '';
+  for (var i = 0; i < Math.min(NEWS_N, items.length); i++) {
+    var t = items[i].time;
+    html += '<li><span class="t">' + (t ? pad(t.getHours()) + ':' + pad(t.getMinutes()) : '') + '</span><span class="k">' + esc(items[i].title) + '</span></li>';
+  }
+  $('news-list').innerHTML = html;
+  var d = new Date();
+  $('news-upd').textContent = 'Bron: NOS · bijgewerkt ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function newsViaRss2json() {   /* NOS stuurt geen CORS-header → via rss2json (CORS ok) */
+  return fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(NEWS_FEED))
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      if (d.status !== 'ok') throw new Error(d.message);
+      return d.items.map(function (it) { return { title: it.title, time: new Date(it.pubDate.replace(' ', 'T') + 'Z') }; });
+    });
+}
+function newsViaAllorigins() { /* fallback: ruwe RSS via allorigins */
+  return get('https://api.allorigins.win/raw?url=' + encodeURIComponent(NEWS_FEED), true).then(function (txt) {
+    var doc = new DOMParser().parseFromString(txt, 'text/xml'), out = [];
+    var nodes = doc.getElementsByTagName('item');
+    for (var i = 0; i < nodes.length; i++) {
+      var tt = nodes[i].getElementsByTagName('title')[0], pd = nodes[i].getElementsByTagName('pubDate')[0];
+      out.push({ title: tt ? tt.textContent : '', time: pd ? new Date(pd.textContent) : null });
+    }
+    return out;
+  });
+}
+function loadNews() {
+  newsViaRss2json().catch(newsViaAllorigins).then(renderNews).catch(function () {});
+}
+function showNews() {
+  $('app').style.display = 'none';
+  $('news').style.display = 'block';
+  document.title = 'Nieuws';
+  loadNews();
+  setInterval(loadNews, 10 * 60 * 1000);
+}
+(function () {
+  if (param('nieuws') !== null) { showNews(); return; }
+  var min = param('ochtend');
+  if (min !== null) setTimeout(showNews, (parseFloat(min) || 30) * 60 * 1000);
+})();
 
 /* ---------- start ---------- */
 var bootTime = Date.now();
