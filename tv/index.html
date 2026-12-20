@@ -44,6 +44,9 @@ function toon() {
   var url = kies() || '../';
   if (url !== huidig) {
     huidig = url;
+    // http-pagina (bv. lokaal op het thuisnetwerk) mag niet in een iframe op deze https-pagina
+    // (mixed content): dan er volledig naartoe. Terug naar de launcher = browser herstarten (tv-open).
+    if (/^http:/i.test(url)) { location.replace(url); return; }
     document.getElementById('f').src = url;
   }
 }
