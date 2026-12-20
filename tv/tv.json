@@ -1,6 +1,6 @@
 {
   "_uitleg": "Launcher voor de tv-browser (homepage). Kiest: override (naam of {url, tot}; tot = lokale tijd ISO) > schema (tijdvak) > '../'. Overal mag een naam uit 'dashboards' of een URL (relatief t.o.v. /weer/tv/). {k} = sleutel van de tv (staat niet hier). Vanaf telefoon: zet \"override\": \"travel\" (of null voor het schema). Wordt binnen ~2 min zichtbaar.",
-  "override": null,
+  "override": "travel",
   "dashboards": {
     "weer": "../",
     "ochtend": "../?ochtend=30",
