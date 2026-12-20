@@ -32,6 +32,7 @@ function kies() {
   if (!cfg) return null;
   var nu = new Date();
   var o = cfg.override;
+  if (typeof o === 'string') o = { url: o };
   if (o && o.url && (!o.tot || nu < new Date(o.tot))) return o.url;
   var m = nu.getHours() * 60 + nu.getMinutes(), s = cfg.schema || [];
   for (var i = 0; i < s.length; i++) {
@@ -41,8 +42,15 @@ function kies() {
   return '../';
 }
 
+/* Sleutel voor afgeschermde dashboards (Vercel): staat alleen in de homepage-URL van de tv (?k=...),
+   en wordt bewaard in localStorage. In tv.json staat {k} als plaatshouder, nooit de sleutel zelf. */
+var K = param('k');
+try { if (K) localStorage.setItem('k', K); else K = localStorage.getItem('k'); } catch (e) {}
+
 function toon() {
   var url = kies() || '../';
+  if (cfg && cfg.dashboards && cfg.dashboards[url]) url = cfg.dashboards[url];   // naam -> URL
+  url = url.replace('{k}', encodeURIComponent(K || ''));
   if (url !== huidig) {
     huidig = url;
     // http-pagina (bv. lokaal op het thuisnetwerk) mag niet in een iframe op deze https-pagina
@@ -66,7 +74,7 @@ function laad() {
 
 /* Fullscreen (geen browserbalk): mag alleen na een toets/klik. ochtend.py stuurt na het openen KEY_ENTER.
    iframe heeft pointer-events:none, dus toetsen en klikken komen hier binnen en niet in het dashboard. */
-var V = 'v4';
+var V = 'v5';
 function dbg(t) { var m = document.getElementById('msg'); m.style.color = '#8fa3b8'; m.textContent = V + ' · ' + t; }
 function vol(ev) {
   var d = document.documentElement;
