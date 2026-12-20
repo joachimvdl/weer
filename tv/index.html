@@ -56,7 +56,7 @@ function laad() {
   var x = new XMLHttpRequest();
   x.open('GET', 'tv.json?t=' + Date.now());
   x.onload = function () {
-    try { cfg = JSON.parse(x.responseText); document.getElementById('msg').textContent = ''; }
+    try { cfg = JSON.parse(x.responseText); }
     catch (e) { document.getElementById('msg').textContent = 'tv.json ongeldig'; }
     toon();
   };
@@ -66,15 +66,24 @@ function laad() {
 
 /* Fullscreen (geen browserbalk): mag alleen na een toets/klik. ochtend.py stuurt na het openen KEY_ENTER.
    iframe heeft pointer-events:none, dus toetsen en klikken komen hier binnen en niet in het dashboard. */
-function vol() {
+var V = 'v4';
+function dbg(t) { var m = document.getElementById('msg'); m.style.color = '#8fa3b8'; m.textContent = V + ' · ' + t; }
+function vol(ev) {
   var d = document.documentElement;
-  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  var waar = ev ? (ev.type + ' ' + (ev.keyCode || '')) : 'start';
+  if (document.fullscreenElement || document.webkitFullscreenElement) return dbg(waar + ' · al fullscreen');
   var f = d.requestFullscreen || d.webkitRequestFullscreen || d.webkitRequestFullScreen;
-  if (f) { try { var r = f.call(d); if (r && r['catch']) r['catch'](function () {}); } catch (e) {} }
+  if (!f) return dbg(waar + ' · geen fullscreen-api');
+  try {
+    var r = f.call(d);
+    if (r && r.then) r.then(function () { dbg(waar + ' · fullscreen ok'); }, function (e) { dbg(waar + ' · geweigerd: ' + (e && (e.name || e.message))); });
+    else dbg(waar + ' · aangevraagd (geen promise)');
+  } catch (e) { dbg(waar + ' · fout: ' + e.message); }
 }
 document.addEventListener('keydown', vol, true);
 document.addEventListener('click', vol, true);
 window.focus();
+dbg('geladen');
 
 laad();
 setInterval(laad, 60 * 1000);
