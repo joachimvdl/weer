@@ -1,0 +1,8 @@
+{
+  "_uitleg": "Launcher voor de tv-browser (homepage). 'override' wint tot 'tot' (lokale tijd, ISO). 'schema' = standaard per tijdvak. Pad relatief t.o.v. /weer/tv/.",
+  "override": null,
+  "schema": [
+    {"van": "04:00", "tot": "12:00", "url": "../?ochtend=30"},
+    {"van": "12:00", "tot": "04:00", "url": "../"}
+  ]
+}
