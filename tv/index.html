@@ -7,7 +7,6 @@
 <style>
   html, body { margin: 0; padding: 0; background: #05080d; overflow: hidden; height: 100%; }
   iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-  html, body, iframe { cursor: none; }
   #msg { position: absolute; right: 16px; bottom: 10px; color: #3a4654; font: 16px Arial, sans-serif; }
 </style>
 </head>
@@ -74,7 +73,7 @@ function laad() {
 
 /* Fullscreen (geen browserbalk): mag alleen na een toets/klik. ochtend.py stuurt na het openen KEY_ENTER.
    iframe heeft pointer-events:none, dus toetsen en klikken komen hier binnen en niet in het dashboard. */
-var V = 'v5';
+var V = 'v6';
 function dbg(t) { var m = document.getElementById('msg'); m.style.color = '#8fa3b8'; m.textContent = V + ' · ' + t; }
 function vol(ev) {
   var d = document.documentElement;
