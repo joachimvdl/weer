@@ -73,8 +73,8 @@ function laad() {
 
 /* Fullscreen (geen browserbalk): mag alleen na een toets/klik. ochtend.py stuurt na het openen KEY_ENTER.
    iframe heeft pointer-events:none, dus toetsen en klikken komen hier binnen en niet in het dashboard. */
-var V = 'v6';
-function dbg(t) { var m = document.getElementById('msg'); m.style.color = '#8fa3b8'; m.textContent = V + ' · ' + t; }
+var V = 'v7';
+function dbg(t) { if (!param('debug')) return; var m = document.getElementById('msg'); m.style.color = '#8fa3b8'; m.textContent = V + ' · ' + t; }
 function vol(ev) {
   var d = document.documentElement;
   var waar = ev ? (ev.type + ' ' + (ev.keyCode || '')) : 'start';
