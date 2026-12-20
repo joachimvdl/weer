@@ -15,7 +15,7 @@
 <div id="msg"></div>
 <script>
 /* Launcher: de tv-browser opent altijd deze pagina (homepage). Welk dashboard hij toont staat in tv.json:
-   override (tot een tijd) > schema (tijdvak) > ../ . Elke 60 s opnieuw gelezen; de iframe herlaadt alleen bij een andere URL.
+   keuze op de telefoon (tot 04:00) > override (tot een tijd) > schema (tijdvak) > ../ . Elke 60 s opnieuw gelezen; de iframe herlaadt alleen bij een andere URL.
    Test: ?toon=<url> forceert een URL. */
 var cfg = null, huidig = null;
 
@@ -30,6 +30,8 @@ function kies() {
   if (forceer) return forceer;
   if (!cfg) return null;
   var nu = new Date();
+  var g = gekozen();
+  if (g) return g;
   var o = cfg.override;
   if (typeof o === 'string') o = { url: o };
   if (o && o.url && (!o.tot || nu < new Date(o.tot))) return o.url;
@@ -45,6 +47,62 @@ function kies() {
    en wordt bewaard in localStorage. In tv.json staat {k} als plaatshouder, nooit de sleutel zelf. */
 var K = param('k');
 try { if (K) localStorage.setItem('k', K); else K = localStorage.getItem('k'); } catch (e) {}
+
+/* Schermkeuze vanaf de telefoon (remote van het travel dashboard, tv.js): versleuteld via ntfy.sh.
+   Topic en AES-sleutel komen uit de tv-sleutel; tv.js gebruikt dezelfde afleiding.
+   Een keuze geldt tot de eerstvolgende 04:00, zodat de ochtendflow daarna gewoon werkt. 'auto' = schema. */
+var keuze = null, aes = null, topic = null, es = null, levend = 0;
+try { keuze = JSON.parse(localStorage.getItem('scherm') || 'null'); } catch (e) {}
+
+function gekozen() {
+  if (!keuze || !cfg || !cfg.dashboards || !cfg.dashboards.hasOwnProperty(keuze.scherm)) return null;
+  var eind = new Date(keuze.t);
+  eind.setHours(4, 0, 0, 0);
+  if (eind.getTime() <= keuze.t) eind.setDate(eind.getDate() + 1);
+  return new Date() < eind ? keuze.scherm : null;
+}
+function sha(s) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); }
+function hex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+function ontvang(regel) {
+  var ev;
+  try { ev = JSON.parse(regel); } catch (e) { return; }
+  if (!ev || ev.event !== 'message') return;
+  var p = String(ev.message || '').split('.');
+  if (p.length !== 2) return;
+  var iv, ct;
+  try { iv = unb64(p[0]); ct = unb64(p[1]); } catch (e) { return; }
+  crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, aes, ct).then(function (pt) {
+    var m = JSON.parse(new TextDecoder().decode(pt));
+    if (!m || typeof m.scherm !== 'string' || typeof m.t !== 'number' || (keuze && m.t <= keuze.t)) return;
+    keuze = { scherm: m.scherm, t: m.t };
+    try { localStorage.setItem('scherm', JSON.stringify(keuze)); } catch (e) {}
+    toon();
+  }).catch(function () { /* niet van ons */ });
+}
+function luister() {
+  if (es) es.close();
+  levend = Date.now();
+  var x = new XMLHttpRequest();   // gemiste keuze ophalen (tv was uit)
+  x.open('GET', 'https://ntfy.sh/' + topic + '/json?poll=1&since=latest');
+  x.onload = function () { x.responseText.split('\n').forEach(function (l) { if (l) ontvang(l); }); };
+  x.send();
+  es = new EventSource('https://ntfy.sh/' + topic + '/sse');
+  es.onopen = function () { levend = Date.now(); };
+  es.onmessage = function (e) { levend = Date.now(); ontvang(e.data); };
+  es.addEventListener('keepalive', function () { levend = Date.now(); });   // ntfy: elke ~45 s
+}
+if (K && window.EventSource && window.crypto && crypto.subtle) {
+  Promise.all([sha('td-scherm:' + K), sha('td-aes:' + K)]).then(function (r) {
+    topic = 'td' + hex(r[0]).slice(0, 30);
+    return crypto.subtle.importKey('raw', r[1], 'AES-GCM', false, ['decrypt']);
+  }).then(function (key) {
+    aes = key;
+    luister();
+    setInterval(function () { if (Date.now() - levend > 150000) luister(); }, 30000);   // verbinding dood (bv. na standby)
+  }).catch(function () {});
+}
 
 function toon() {
   var url = kies() || '../';
@@ -73,7 +131,7 @@ function laad() {
 
 /* Fullscreen (geen browserbalk): mag alleen na een toets/klik. ochtend.py stuurt na het openen KEY_ENTER.
    iframe heeft pointer-events:none, dus toetsen en klikken komen hier binnen en niet in het dashboard. */
-var V = 'v7';
+var V = 'v8';
 function dbg(t) { if (!param('debug')) return; var m = document.getElementById('msg'); m.style.color = '#8fa3b8'; m.textContent = V + ' · ' + t; }
 function vol(ev) {
   var d = document.documentElement;
