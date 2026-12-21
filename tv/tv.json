@@ -1,11 +1,12 @@
 {
   "_uitleg": "Launcher voor de tv-browser (homepage). Kiest: keuze in de telefoon-app (geldt tot 04:00) > override (naam of {url, tot}; tot = lokale tijd ISO) > schema (tijdvak) > '../'. Overal mag een naam uit 'dashboards' of een URL (relatief t.o.v. /weer/tv/). {k} = sleutel van de tv (staat niet hier). Vanaf telefoon: zet \"override\": \"travel\" (of null voor het schema). Wordt binnen ~2 min zichtbaar.",
-  "override": null,
+  "override": {"url": "claude", "tot": "2026-12-22T04:00"},
   "dashboards": {
     "weer": "../",
     "ochtend": "../?ochtend=30",
     "nieuws": "../?nieuws",
-    "travel": "https://travel-dashboard-five-tau.vercel.app/?k={k}"
+    "travel": "https://travel-dashboard-five-tau.vercel.app/?k={k}",
+    "claude": "https://travel-dashboard-five-tau.vercel.app/claude.html?k={k}"
   },
   "schema": [
     {
